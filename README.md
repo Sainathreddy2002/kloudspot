@@ -9,6 +9,7 @@ Frontend for the Kloudspot UI Engineer take-home: login, live occupancy overview
 - TanStack Query (React Query)
 - Zustand (auth, UI site selection, live Socket.IO state)
 - Socket.IO client (`alert`, `live_occupancy`)
+- dayjs (site timezone ranges + display)
 - Recharts
 - React Router
 

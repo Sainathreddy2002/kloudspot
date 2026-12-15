@@ -1,5 +1,7 @@
 import axios from 'axios'
+import { queryClient } from '../queryClient'
 import { useAuthStore } from '../stores/authStore'
+import { useLiveStore } from '../stores/liveStore'
 
 const baseURL =
   import.meta.env.VITE_API_BASE_URL ??
@@ -22,7 +24,9 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
+      useLiveStore.getState().reset()
       useAuthStore.getState().logout()
+      queryClient.clear()
     }
     return Promise.reject(error)
   },

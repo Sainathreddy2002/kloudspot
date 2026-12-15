@@ -1,13 +1,9 @@
 import { NavLink } from 'react-router-dom'
 import logo from '../../assets/kloudspot-logo.svg'
-import { useAuthStore } from '../../stores/authStore'
-import { useLiveStore } from '../../stores/liveStore'
+import { logoutEverywhere } from '../../utils/logout'
 import { CrowdIcon, HomeIcon, LogoutIcon } from '../icons'
 
 export function Sidebar() {
-  const logout = useAuthStore((s) => s.logout)
-  const resetLive = useLiveStore((s) => s.reset)
-
   return (
     <aside className="sidebar">
       <div className="sidebar__brand">
@@ -28,14 +24,7 @@ export function Sidebar() {
         </NavLink>
       </nav>
 
-      <button
-        type="button"
-        className="sidebar__logout"
-        onClick={() => {
-          resetLive()
-          logout()
-        }}
-      >
+      <button type="button" className="sidebar__logout" onClick={logoutEverywhere}>
         <LogoutIcon />
         <span>Logout</span>
       </button>

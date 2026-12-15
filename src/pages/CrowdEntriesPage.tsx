@@ -1,20 +1,28 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchEntryExit } from '../api/analytics'
-import { CalendarIcon } from '../components/icons'
+import { DateRangeChip } from '../components/DateRangeChip'
+import { Loader } from '../components/Loader'
 import { useSites } from '../hooks/useSites'
-import { dayRangeUtc, formatDwellFromMinutes, formatLocalDateTime } from '../utils/time'
+import {
+  formatDwellFromMinutes,
+  formatInTimezone,
+  rangeForPeriod,
+  type DatePeriod,
+} from '../utils/time'
 
 const PAGE_SIZE = 10
 
 export function CrowdEntriesPage() {
-  const { selectedSiteId } = useSites()
+  const { selectedSite, selectedSiteId } = useSites()
   const [page, setPage] = useState(1)
-  const range = dayRangeUtc(0)
+  const [period, setPeriod] = useState<DatePeriod>('today')
+  const timezone = selectedSite?.timezone
+  const range = rangeForPeriod(period, timezone)
   const siteId = selectedSiteId ?? ''
 
-  const { data, isLoading, isError, error } = useQuery({
-    queryKey: ['entry-exit', siteId, page, range.fromUtc, range.toUtc],
+  const { data, isLoading, isError, error, isFetching } = useQuery({
+    queryKey: ['entry-exit', siteId, page, period, timezone, range.fromUtc, range.toUtc],
     queryFn: () =>
       fetchEntryExit({
         siteId,
@@ -34,10 +42,13 @@ export function CrowdEntriesPage() {
           <h1>Crowd Entries</h1>
           <p className="page-header__sub">Visit-level entry and exit records</p>
         </div>
-        <button type="button" className="date-chip">
-          <CalendarIcon />
-          Today
-        </button>
+        <DateRangeChip
+          value={period}
+          onChange={(next) => {
+            setPeriod(next)
+            setPage(1)
+          }}
+        />
       </div>
 
       <section className="card table-card">
@@ -57,7 +68,7 @@ export function CrowdEntriesPage() {
               {isLoading && (
                 <tr>
                   <td colSpan={6} className="table-msg">
-                    Loading entries…
+                    <Loader size="md" />
                   </td>
                 </tr>
               )}
@@ -87,8 +98,14 @@ export function CrowdEntriesPage() {
                   </td>
                   <td className="capitalize">{row.gender || '—'}</td>
                   <td>{row.zoneName || row.zoneId || '—'}</td>
-                  <td>{formatLocalDateTime(row.entryLocal)}</td>
-                  <td>{formatLocalDateTime(row.exitLocal)}</td>
+                  <td>
+                    {formatInTimezone(row.entryUtc ?? row.entryLocal, timezone)}
+                  </td>
+                  <td>
+                    {row.exitUtc == null && !row.exitLocal
+                      ? '—'
+                      : formatInTimezone(row.exitUtc ?? row.exitLocal, timezone)}
+                  </td>
                   <td>
                     {row.dwellMinutes == null
                       ? 'Inside'
@@ -101,21 +118,22 @@ export function CrowdEntriesPage() {
         </div>
 
         <div className="pagination">
-          <span>
+          <span className="pagination__meta">
             Page {data?.pageNumber ?? page} of {totalPages}
             {data?.totalRecords != null ? ` · ${data.totalRecords} records` : ''}
+            {isFetching && !isLoading ? <Loader size="sm" className="pagination__spinner" /> : null}
           </span>
           <div className="pagination__actions">
             <button
               type="button"
-              disabled={page <= 1}
+              disabled={page <= 1 || isFetching}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
               Previous
             </button>
             <button
               type="button"
-              disabled={page >= totalPages}
+              disabled={page >= totalPages || isFetching}
               onClick={() => setPage((p) => p + 1)}
             >
               Next

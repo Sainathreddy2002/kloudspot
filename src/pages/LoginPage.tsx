@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { login } from '../api/auth'
 import logo from '../assets/kloudspot-logo.svg'
+import { Loader } from '../components/Loader'
 import { EyeIcon, EyeOffIcon } from '../components/icons'
 import { useAuthStore } from '../stores/authStore'
 
@@ -94,7 +95,7 @@ export function LoginPage() {
             {error && <p className="login-card__error">{error}</p>}
 
             <button type="submit" className="login-card__submit" disabled={submitting}>
-              {submitting ? 'Logging in…' : 'Login'}
+              {submitting ? <Loader size="sm" /> : 'Login'}
             </button>
           </div>
         </form>
