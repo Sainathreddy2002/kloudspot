@@ -47,6 +47,9 @@ export type DwellResponse = {
 }
 
 export type OccupancyBucket = {
+  utc?: number
+  local?: string
+  avg?: number
   hourUtc?: number
   hour?: number
   time?: string | number
@@ -56,6 +59,8 @@ export type OccupancyBucket = {
 }
 
 export type DemographicsBucket = {
+  utc?: number
+  local?: string
   hourUtc?: number
   hour?: number
   time?: string | number
@@ -70,7 +75,8 @@ export type EntryExitRecord = {
   personName: string
   zoneId: string
   zoneName: string
-  gender: string
+  severity: string
+  gender?: string
   entryUtc: number
   entryLocal: string
   exitUtc: number | null
@@ -92,9 +98,11 @@ export type AlertEvent = {
   type?: string
   zoneId?: string
   zone?: string
+  zoneName?: string
   siteId?: string
   site?: string
   severity?: string
+  receivedAt?: number
   [key: string]: unknown
 }
 
