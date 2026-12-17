@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useQueries } from '@tanstack/react-query'
 import {
   Area,
   AreaChart,
@@ -14,26 +13,19 @@ import {
   YAxis,
   ReferenceLine,
 } from 'recharts'
-import {
-  fetchDemographics,
-  fetchDwell,
-  fetchFootfall,
-  fetchOccupancy,
-} from '../api/analytics'
 import { DateRangeChip } from '../components/DateRangeChip'
 import { Loader } from '../components/Loader'
 import { MetricCard } from '../components/MetricCard'
 import { FemaleIcon, MaleIcon } from '../components/icons'
+import { useOverviewQueries } from '../hooks/useOverviewQueries'
 import { useSites } from '../hooks/useSites'
+import { useT } from '../i18n/useT'
 import { useLiveStore } from '../stores/liveStore'
 import {
-  compareLabelForPeriod,
-  compareRangeForPeriod,
-  footfallLabelForPeriod,
+  bucketTime,
   formatDwellFromMinutes,
   formatHourLabel,
   percentChange,
-  rangeForPeriod,
   type DatePeriod,
 } from '../utils/time'
 
@@ -43,84 +35,61 @@ const TEAL_FILL = 'rgba(78, 155, 150, 0.28)'
 const TEAL_FILL_LIGHT = 'rgba(168, 208, 205, 0.35)'
 
 export function OverviewPage() {
+  const t = useT()
   const { selectedSite, selectedSiteId } = useSites()
   const liveOccupancy = useLiveStore((s) => s.liveOccupancy)
   const [period, setPeriod] = useState<DatePeriod>('today')
 
   const timezone = selectedSite?.timezone
-  const range = rangeForPeriod(period, timezone)
-  const compareRange = compareRangeForPeriod(period, timezone)
   const siteId = selectedSiteId ?? ''
 
-  const results = useQueries({
-    queries: [
-      {
-        queryKey: ['footfall', siteId, period, timezone, 'current'],
-        queryFn: () => fetchFootfall({ siteId, ...range }),
-        enabled: Boolean(siteId),
-      },
-      {
-        queryKey: ['footfall', siteId, period, timezone, 'compare'],
-        queryFn: () => fetchFootfall({ siteId, ...compareRange }),
-        enabled: Boolean(siteId),
-      },
-      {
-        queryKey: ['dwell', siteId, period, timezone, 'current'],
-        queryFn: () => fetchDwell({ siteId, ...range }),
-        enabled: Boolean(siteId),
-      },
-      {
-        queryKey: ['dwell', siteId, period, timezone, 'compare'],
-        queryFn: () => fetchDwell({ siteId, ...compareRange }),
-        enabled: Boolean(siteId),
-      },
-      {
-        queryKey: ['occupancy', siteId, period, timezone],
-        queryFn: () => fetchOccupancy({ siteId, ...range }),
-        enabled: Boolean(siteId),
-      },
-      {
-        queryKey: ['demographics', siteId, period, timezone],
-        queryFn: () => fetchDemographics({ siteId, ...range }),
-        enabled: Boolean(siteId),
-      },
-    ],
-  })
-
-  const [
+  const {
     footfallCurrent,
     footfallCompare,
     dwellCurrent,
     dwellCompare,
     occupancy,
     demographics,
-  ] = results
+    loading,
+  } = useOverviewQueries(siteId, period, timezone)
 
-  const loading = results.some((r) => r.isLoading)
   const occupancyLoading = occupancy.isLoading
   const demographicsLoading = demographics.isLoading
 
-  const occupancySeries = useMemo(
-    () =>
-      (occupancy.data ?? []).map((b, i) => {
-        const value = b.occupancy ?? b.count ?? b.value ?? 0
-        return {
-          label: formatHourLabel(b.hourUtc ?? b.hour ?? b.time ?? i, timezone),
-          occupancy: value,
-        }
-      }),
-    [occupancy.data, timezone],
-  )
+  const withDate = period === 'last7'
 
-  const demographicsSeries = useMemo(
-    () =>
-      (demographics.data ?? []).map((b, i) => ({
-        label: formatHourLabel(b.hourUtc ?? b.hour ?? b.time ?? i, timezone),
-        male: b.male ?? b.males ?? 0,
-        female: b.female ?? b.females ?? 0,
-      })),
-    [demographics.data, timezone],
-  )
+  const occupancySeries = useMemo(() => {
+    const now = Date.now()
+    const rows = occupancy.data ?? []
+    const visible =
+      period === 'today'
+        ? rows.filter((b) => {
+            const stamp = b.utc ?? b.hourUtc
+            return stamp == null || stamp <= now
+          })
+        : rows
+    return visible.map((b, i) => ({
+      label: formatHourLabel(bucketTime(b) ?? i, timezone, withDate),
+      occupancy: b.avg ?? b.occupancy ?? b.count ?? b.value ?? 0,
+    }))
+  }, [occupancy.data, timezone, period, withDate])
+
+  const demographicsSeries = useMemo(() => {
+    const now = Date.now()
+    const rows = demographics.data ?? []
+    const visible =
+      period === 'today'
+        ? rows.filter((b) => {
+            const stamp = b.utc ?? b.hourUtc
+            return stamp == null || stamp <= now
+          })
+        : rows
+    return visible.map((b, i) => ({
+      label: formatHourLabel(bucketTime(b) ?? i, timezone, withDate),
+      male: b.male ?? b.males ?? 0,
+      female: b.female ?? b.females ?? 0,
+    }))
+  }, [demographics.data, timezone, period, withDate])
 
   const genderTotals = useMemo(() => {
     const male = demographicsSeries.reduce((s, d) => s + d.male, 0)
@@ -136,9 +105,23 @@ export function OverviewPage() {
   }, [demographicsSeries])
 
   const pieData = [
-    { name: 'Males', value: genderTotals.malePct || 55 },
-    { name: 'Females', value: genderTotals.femalePct || 45 },
+    { name: t('overview.males'), value: genderTotals.malePct || 55 },
+    { name: t('overview.females'), value: genderTotals.femalePct || 45 },
   ]
+
+  const footfallLabel =
+    period === 'yesterday'
+      ? t('overview.footfallYesterday')
+      : period === 'last7'
+        ? t('overview.footfallLast7')
+        : t('overview.footfallToday')
+
+  const changeSuffix =
+    period === 'yesterday'
+      ? t('metric.thanDayBefore')
+      : period === 'last7'
+        ? t('metric.thanPrior7')
+        : t('metric.thanYesterday')
 
   const latestOccupancy =
     liveOccupancy ??
@@ -153,34 +136,32 @@ export function OverviewPage() {
     dwellCompare.data?.avgDwellMinutes ?? 0,
   )
   const occupancyChange = footfallChange
-  const changeSuffix = compareLabelForPeriod(period)
 
-  const liveLabel = occupancySeries.length
-    ? occupancySeries[
-        Math.min(occupancySeries.length - 1, Math.floor((occupancySeries.length * 2) / 3))
-      ]?.label
-    : '16:00'
+  const liveLabel =
+    period === 'today' && occupancySeries.length
+      ? occupancySeries[occupancySeries.length - 1]?.label
+      : undefined
 
   return (
     <div className="overview">
       <div className="page-header">
         <div>
-          <h1>Overview</h1>
-          <p className="page-header__sub">Occupancy</p>
+          <h1>{t('overview.title')}</h1>
+          <p className="page-header__sub">{t('overview.occupancy')}</p>
         </div>
         <DateRangeChip value={period} onChange={setPeriod} />
       </div>
 
       <section className="metric-grid">
         <MetricCard
-          label="Live Occupancy"
+          label={t('overview.liveOccupancy')}
           value={latestOccupancy == null ? '—' : String(Math.round(latestOccupancy))}
           changePct={occupancyChange}
           changeSuffix={changeSuffix}
           loading={loading && liveOccupancy == null}
         />
         <MetricCard
-          label={footfallLabelForPeriod(period)}
+          label={footfallLabel}
           value={
             footfallCurrent.data
               ? footfallCurrent.data.footfall.toLocaleString()
@@ -191,7 +172,7 @@ export function OverviewPage() {
           loading={footfallCurrent.isLoading}
         />
         <MetricCard
-          label="Avg Dwell Time"
+          label={t('overview.avgDwell')}
           value={
             dwellCurrent.data
               ? formatDwellFromMinutes(dwellCurrent.data.avgDwellMinutes)
@@ -205,17 +186,17 @@ export function OverviewPage() {
 
       <section className="card chart-card">
         <div className="card__header">
-          <h2>Overall Occupancy</h2>
+          <h2>{t('overview.overallOccupancy')}</h2>
           <div className="legend">
             <span className="legend__dot" style={{ background: TEAL }} />
-            Occupancy
+            {t('overview.occupancyLegend')}
           </div>
         </div>
         <div className="chart-card__body">
           {occupancyLoading ? (
             <Loader className="chart-loader" size="lg" />
           ) : (
-            <ResponsiveContainer width="100%" height={260}>
+            <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={occupancySeries}>
                 <defs>
                   <linearGradient id="occFill" x1="0" y1="0" x2="0" y2="1">
@@ -235,7 +216,7 @@ export function OverviewPage() {
                   axisLine={{ stroke: '#DCE3EA' }}
                   tickLine={false}
                   label={{
-                    value: 'Time',
+                    value: t('overview.time'),
                     position: 'insideBottomRight',
                     offset: -2,
                     fill: '#8A94A6',
@@ -246,7 +227,7 @@ export function OverviewPage() {
                   axisLine={{ stroke: '#DCE3EA' }}
                   tickLine={false}
                   label={{
-                    value: 'Count',
+                    value: t('overview.count'),
                     angle: -90,
                     position: 'insideLeft',
                     fill: '#8A94A6',
@@ -265,7 +246,7 @@ export function OverviewPage() {
                     x={liveLabel}
                     stroke="#E45656"
                     strokeDasharray="4 4"
-                    label={{ value: 'LIVE', fill: '#fff', position: 'top', fontSize: 11 }}
+                    label={{ value: t('overview.live'), fill: '#fff', position: 'top', fontSize: 11 }}
                   />
                 )}
               </AreaChart>
@@ -277,20 +258,20 @@ export function OverviewPage() {
       <section className="demo-grid">
         <article className="card">
           <div className="card__header">
-            <h2>Chart of Demographics</h2>
+            <h2>{t('overview.demographicsChart')}</h2>
           </div>
           {demographicsLoading ? (
             <Loader className="chart-loader" size="lg" />
           ) : (
             <>
               <div className="donut">
-                <ResponsiveContainer width="100%" height={220}>
+                <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
                       data={pieData}
                       dataKey="value"
-                      innerRadius={70}
-                      outerRadius={95}
+                      innerRadius="74%"
+                      outerRadius="90%"
                       startAngle={90}
                       endAngle={-270}
                       paddingAngle={1}
@@ -301,18 +282,22 @@ export function OverviewPage() {
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="donut__center">
-                  <strong>Total Crowd</strong>
+                  <strong>{t('overview.totalCrowd')}</strong>
                   <span>100%</span>
                 </div>
               </div>
               <div className="donut__legend">
                 <div>
                   <MaleIcon />
-                  <span>{genderTotals.malePct || 55}% Males</span>
+                  <span>
+                    {genderTotals.malePct || 55}% {t('overview.males')}
+                  </span>
                 </div>
                 <div>
                   <FemaleIcon />
-                  <span>{genderTotals.femalePct || 45}% Females</span>
+                  <span>
+                    {genderTotals.femalePct || 45}% {t('overview.females')}
+                  </span>
                 </div>
               </div>
             </>
@@ -321,19 +306,19 @@ export function OverviewPage() {
 
         <article className="card">
           <div className="card__header">
-            <h2>Demographics Analysis</h2>
+            <h2>{t('overview.demographicsAnalysis')}</h2>
             <div className="legend">
               <span className="legend__dot" style={{ background: TEAL }} />
-              Male
+              {t('overview.male')}
               <span className="legend__dot" style={{ background: TEAL_LIGHT }} />
-              Female
+              {t('overview.female')}
             </div>
           </div>
           <div className="chart-card__body">
             {demographicsLoading ? (
               <Loader className="chart-loader" size="lg" />
             ) : (
-              <ResponsiveContainer width="100%" height={240}>
+              <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={demographicsSeries}>
                   <CartesianGrid
                     stroke="#DCE3EA"
@@ -347,7 +332,7 @@ export function OverviewPage() {
                     axisLine={{ stroke: '#DCE3EA' }}
                     tickLine={false}
                     label={{
-                      value: 'Time',
+                      value: t('overview.time'),
                       position: 'insideBottomRight',
                       offset: -2,
                       fill: '#8A94A6',
@@ -358,7 +343,7 @@ export function OverviewPage() {
                     axisLine={{ stroke: '#DCE3EA' }}
                     tickLine={false}
                     label={{
-                      value: 'Count',
+                      value: t('overview.count'),
                       angle: -90,
                       position: 'insideLeft',
                       fill: '#8A94A6',
@@ -369,7 +354,7 @@ export function OverviewPage() {
                   <Area
                     type="monotone"
                     dataKey="male"
-                    name="Male"
+                    name={t('overview.male')}
                     stroke={TEAL}
                     fill={TEAL_FILL}
                     strokeWidth={2}
@@ -377,7 +362,7 @@ export function OverviewPage() {
                   <Area
                     type="monotone"
                     dataKey="female"
-                    name="Female"
+                    name={t('overview.female')}
                     stroke={TEAL_LIGHT}
                     fill={TEAL_FILL_LIGHT}
                     strokeWidth={2}
@@ -390,7 +375,7 @@ export function OverviewPage() {
       </section>
 
       {!selectedSite && !loading && (
-        <p className="empty-note">No sites available for this account.</p>
+        <p className="empty-note">{t('overview.noSites')}</p>
       )}
     </div>
   )

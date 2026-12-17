@@ -26,12 +26,6 @@ export function dayRangeInTimezone(
 
 export type DatePeriod = 'today' | 'yesterday' | 'last7'
 
-export const DATE_PERIOD_OPTIONS: { id: DatePeriod; label: string }[] = [
-  { id: 'today', label: 'Today' },
-  { id: 'yesterday', label: 'Yesterday' },
-  { id: 'last7', label: 'Last 7 days' },
-]
-
 export function rangeForPeriod(
   period: DatePeriod,
   timezoneName?: string | null,
@@ -59,18 +53,6 @@ export function compareRangeForPeriod(
   return dayRangeInTimezone(-1, timezoneName)
 }
 
-export function footfallLabelForPeriod(period: DatePeriod): string {
-  if (period === 'yesterday') return "Yesterday's Footfall"
-  if (period === 'last7') return '7-day Footfall'
-  return "Today's Footfall"
-}
-
-export function compareLabelForPeriod(period: DatePeriod): string {
-  if (period === 'yesterday') return 'than day before'
-  if (period === 'last7') return 'than prior 7 days'
-  return 'than yesterday'
-}
-
 export function formatDwellFromMinutes(avgDwellMinutes: number): string {
   const mins = Math.floor(avgDwellMinutes)
   const secs = Math.round((avgDwellMinutes - mins) * 60)
@@ -85,34 +67,47 @@ export function percentChange(current: number, previous: number): number | null 
 export function formatHourLabel(
   value: string | number | undefined,
   timezoneName?: string | null,
+  withDate = false,
 ): string {
   if (value == null) return ''
-  if (typeof value === 'string' && value.includes(':') && Number.isNaN(Number(value))) {
-    return value
+  const pattern = withDate ? 'DD/MM HH:00' : 'HH:00'
+
+  if (typeof value === 'string') {
+    const local = value.match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):/)
+    if (local) return withDate ? `${local[1]}/${local[2]} ${local[4]}:00` : `${local[4]}:00`
+    if (value.includes(':') && Number.isNaN(Number(value))) return value
   }
+
   const n = typeof value === 'number' ? value : Number(value)
   if (Number.isNaN(n)) return String(value)
 
   const tz = siteTz(timezoneName)
 
-  // epoch millis → site-local hour
   if (n > 1e12) {
-    return dayjs(n).tz(tz).format('HH:00')
+    return dayjs(n).tz(tz).format(pattern)
   }
-  // epoch seconds
   if (n > 1e9) {
-    return dayjs.unix(n).tz(tz).format('HH:00')
+    return dayjs.unix(n).tz(tz).format(pattern)
   }
-  // hour index 0-23 (already site-bucketed)
   if (n >= 0 && n <= 23) return `${String(n).padStart(2, '0')}:00`
   return String(value)
+}
+
+export function bucketTime(bucket: {
+  utc?: number
+  hourUtc?: number
+  local?: string
+  hour?: number
+  time?: string | number
+}): string | number | undefined {
+  return bucket.utc ?? bucket.hourUtc ?? bucket.local ?? bucket.hour ?? bucket.time
 }
 
 /** Format an epoch (ms preferred) or ISO/local string in the site timezone. */
 export function formatInTimezone(
   value: string | number | null | undefined,
   timezoneName?: string | null,
-  pattern = 'YYYY-MM-DD HH:mm',
+  pattern = 'DD/MM/YYYY HH:mm',
 ): string {
   if (value == null || value === '') return '—'
   const tz = siteTz(timezoneName)
