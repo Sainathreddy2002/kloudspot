@@ -22,8 +22,10 @@ export const useLocaleStore = create<LocaleState>()(
       name: 'kloudspot-locale',
       onRehydrateStorage: () => (state) => {
         if (!state) return
-        document.documentElement.lang = state.locale
-        document.documentElement.dir = state.locale === 'ar' ? 'rtl' : 'ltr'
+        const locale = state.locale === 'ar' ? 'ar' : 'en'
+        if (state.locale !== locale) state.setLocale(locale)
+        document.documentElement.lang = locale
+        document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr'
       },
     },
   ),
