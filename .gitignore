@@ -15,10 +15,6 @@ dist-ssr
 .env.*
 !.env.example
 
-# Local references
-docs/
-crowd-management-problem-statement-1 (1).docx
-
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
@@ -29,3 +25,6 @@ crowd-management-problem-statement-1 (1).docx
 *.njsproj
 *.sln
 *.sw?
+.vercel
+.env*
+!.env.example
