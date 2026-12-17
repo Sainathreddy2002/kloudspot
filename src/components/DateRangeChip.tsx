@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react'
 import { useClickOutside } from '../hooks/useClickOutside'
-import { CalendarIcon, ChevronDownIcon } from './icons'
+import { useT } from '../i18n/useT'
 import type { DatePeriod } from '../utils/time'
-import { DATE_PERIOD_OPTIONS } from '../utils/time'
+import { CalendarIcon, ChevronDownIcon } from './icons'
+
+const PERIODS: DatePeriod[] = ['today', 'yesterday', 'last7']
 
 type DateRangeChipProps = {
   value: DatePeriod
@@ -10,9 +12,15 @@ type DateRangeChipProps = {
 }
 
 export function DateRangeChip({ value, onChange }: DateRangeChipProps) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
-  const selected = DATE_PERIOD_OPTIONS.find((o) => o.id === value) ?? DATE_PERIOD_OPTIONS[0]
+
+  const labelFor = (id: DatePeriod) => {
+    if (id === 'yesterday') return t('period.yesterday')
+    if (id === 'last7') return t('period.last7')
+    return t('period.today')
+  }
 
   useClickOutside(rootRef, open, () => setOpen(false))
 
@@ -26,25 +34,25 @@ export function DateRangeChip({ value, onChange }: DateRangeChipProps) {
         onClick={() => setOpen((v) => !v)}
       >
         <CalendarIcon />
-        <span>{selected.label}</span>
+        <span>{labelFor(value)}</span>
         <ChevronDownIcon className="date-chip__chevron" />
       </button>
 
       {open && (
-        <ul className="date-chip__menu" role="listbox" aria-label="Date range">
-          {DATE_PERIOD_OPTIONS.map((option) => (
-            <li key={option.id}>
+        <ul className="date-chip__menu" role="listbox" aria-label={t('period.dateRange')}>
+          {PERIODS.map((id) => (
+            <li key={id}>
               <button
                 type="button"
                 role="option"
-                aria-selected={option.id === value}
-                className={option.id === value ? 'is-active' : undefined}
+                aria-selected={id === value}
+                className={id === value ? 'is-active' : undefined}
                 onClick={() => {
-                  onChange(option.id)
+                  onChange(id)
                   setOpen(false)
                 }}
               >
-                {option.label}
+                {labelFor(id)}
               </button>
             </li>
           ))}

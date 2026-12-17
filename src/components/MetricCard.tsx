@@ -1,3 +1,4 @@
+import { useT } from '../i18n/useT'
 import { Loader } from './Loader'
 import { TrendDownIcon, TrendUpIcon } from './icons'
 
@@ -13,11 +14,13 @@ export function MetricCard({
   label,
   value,
   changePct,
-  changeSuffix = 'than yesterday',
+  changeSuffix,
   loading,
 }: MetricCardProps) {
+  const t = useT()
   const up = changePct != null && changePct >= 0
   const down = changePct != null && changePct < 0
+  const suffix = changeSuffix ?? t('metric.thanYesterday')
 
   return (
     <article className="metric-card">
@@ -33,12 +36,13 @@ export function MetricCard({
         className={`metric-card__trend${up ? ' is-up' : ''}${down ? ' is-down' : ''}`}
       >
         {loading || changePct == null ? (
-          <span className="metric-card__trend-text">vs previous period</span>
+          <span className="metric-card__trend-text">{t('metric.vsPrevious')}</span>
         ) : (
           <>
             {up ? <TrendUpIcon /> : <TrendDownIcon />}
             <span className="metric-card__trend-text">
-              {Math.abs(Math.round(changePct))}% {up ? 'More' : 'Less'} {changeSuffix}
+              {Math.abs(Math.round(changePct))}% {up ? t('metric.more') : t('metric.less')}{' '}
+              {suffix}
             </span>
           </>
         )}
