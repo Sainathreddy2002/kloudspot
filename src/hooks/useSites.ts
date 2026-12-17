@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { fetchSites } from '../api/sites'
+import { sitesQuery } from '../queries'
 import { useAuthStore } from '../stores/authStore'
 import { useUiStore } from '../stores/uiStore'
 
@@ -10,11 +10,7 @@ export function useSites() {
   const selectedSiteId = useUiStore((s) => s.selectedSiteId)
   const sites = useUiStore((s) => s.sites)
 
-  const query = useQuery({
-    queryKey: ['sites'],
-    queryFn: fetchSites,
-    enabled: Boolean(token),
-  })
+  const query = useQuery(sitesQuery(Boolean(token)))
 
   useEffect(() => {
     if (query.data) setSites(query.data)
