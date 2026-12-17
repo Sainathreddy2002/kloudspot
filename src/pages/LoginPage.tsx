@@ -1,12 +1,17 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { login } from '../api/auth'
 import logo from '../assets/kloudspot-logo.svg'
 import { Loader } from '../components/Loader'
 import { EyeIcon, EyeOffIcon } from '../components/icons'
+import { useLoginMutation } from '../hooks/useLoginMutation'
+import { useT } from '../i18n/useT'
 import { useAuthStore } from '../stores/authStore'
+import { useLocaleStore } from '../stores/localeStore'
 
 export function LoginPage() {
+  const t = useT()
+  const locale = useLocaleStore((s) => s.locale)
+  const setLocale = useLocaleStore((s) => s.setLocale)
   const token = useAuthStore((s) => s.token)
   const setSession = useAuthStore((s) => s.setSession)
   const navigate = useNavigate()
@@ -14,40 +19,49 @@ export function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [submitting, setSubmitting] = useState(false)
+
+  const loginMut = useLoginMutation({
+    onSuccess: (jwt, email) => {
+      setSession(jwt, email)
+      navigate('/', { replace: true })
+    },
+  })
 
   if (token) return <Navigate to="/" replace />
 
-  async function onSubmit(e: FormEvent) {
+  function onSubmit(e: FormEvent) {
     e.preventDefault()
-    setError(null)
-    setSubmitting(true)
-    try {
-      const jwt = await login({ email: email.trim(), password })
-      setSession(jwt, email.trim())
-      navigate('/', { replace: true })
-    } catch (err) {
-      const message =
-        (err as { response?: { data?: { message?: string; errorMessage?: string } } })?.response
-          ?.data?.message ||
-        (err as { response?: { data?: { errorMessage?: string } } })?.response?.data
-          ?.errorMessage ||
-        'Invalid login credentials'
-      setError(message)
-    } finally {
-      setSubmitting(false)
-    }
+    loginMut.mutate({ email: email.trim(), password })
   }
+
+  const error = loginMut.errorMessage(t('login.invalid'))
 
   return (
     <div className="login-page">
       <div className="login-page__scrim" />
+      <div className="login-page__lang">
+        <div className="topbar__lang" role="group" aria-label={t('lang.label')}>
+          <button
+            type="button"
+            className={locale === 'en' ? 'is-active' : undefined}
+            onClick={() => setLocale('en')}
+          >
+            En
+          </button>
+          <button
+            type="button"
+            className={locale === 'ar' ? 'is-active' : undefined}
+            onClick={() => setLocale('ar')}
+          >
+            ع
+          </button>
+        </div>
+      </div>
       <div className="login-page__content">
         <h1 className="login-page__headline">
-          Welcome to the
+          {t('login.headline1')}
           <br />
-          Crowd Management System
+          {t('login.headline2')}
         </h1>
 
         <form className="login-card" onSubmit={onSubmit} noValidate>
@@ -58,7 +72,7 @@ export function LoginPage() {
           <div className="login-card__body">
             <label className="field">
               <span>
-                Log In <em>*</em>
+                {t('login.login')} <em>*</em>
               </span>
               <input
                 type="text"
@@ -71,7 +85,7 @@ export function LoginPage() {
 
             <label className="field">
               <span>
-                Password <em>*</em>
+                {t('login.password')} <em>*</em>
               </span>
               <div className="field__password">
                 <input
@@ -84,7 +98,7 @@ export function LoginPage() {
                 <button
                   type="button"
                   className="field__toggle"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={showPassword ? t('login.hidePassword') : t('login.showPassword')}
                   onClick={() => setShowPassword((v) => !v)}
                 >
                   {showPassword ? <EyeOffIcon /> : <EyeIcon />}
@@ -94,8 +108,8 @@ export function LoginPage() {
 
             {error && <p className="login-card__error">{error}</p>}
 
-            <button type="submit" className="login-card__submit" disabled={submitting}>
-              {submitting ? <Loader size="sm" /> : 'Login'}
+            <button type="submit" className="login-card__submit" disabled={loginMut.isPending}>
+              {loginMut.isPending ? <Loader size="sm" /> : t('login.submit')}
             </button>
           </div>
         </form>
