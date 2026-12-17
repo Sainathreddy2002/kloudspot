@@ -21,15 +21,14 @@ export function useSocket() {
       return
     }
 
-    const url =
-      import.meta.env.VITE_SOCKET_URL ??
-      'https://hiring-dev.internal.kloudspot.com'
+    // Empty env → same origin so Vite proxies /socket.io (no CORS).
+    const url = import.meta.env.VITE_SOCKET_URL || undefined
 
     socket = io(url, {
-      transports: ['websocket'],
+      path: '/socket.io',
+      transports: ['websocket', 'polling'],
       auth: { token },
       query: { token },
-      extraHeaders: undefined,
     })
 
     socket.on('connect', () => setConnected(true))

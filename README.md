@@ -5,8 +5,8 @@ Frontend for the Kloudspot UI Engineer take-home: login, live occupancy overview
 ## Stack
 
 - React + TypeScript (Vite)
-- Axios
-- TanStack Query (React Query)
+- Axios (`src/api`)
+- TanStack Query — reads in `src/queries.ts`, writes in `src/mutations.ts`
 - Zustand (auth, UI site selection, live Socket.IO state)
 - Socket.IO client (`alert`, `live_occupancy`)
 - dayjs (site timezone ranges + display)
@@ -20,7 +20,7 @@ npm install
 npm run dev
 ```
 
-Copy `.env.example` to `.env` if needed. Defaults point at:
+For local dev, leave `VITE_API_BASE_URL` / `VITE_SOCKET_URL` empty so traffic goes through the Vite proxy (no CORS). The proxy targets:
 
 `https://hiring-dev.internal.kloudspot.com`
 
