@@ -6,9 +6,12 @@ type LiveState = {
   liveOccupancy: number | null
   occupancyByZone: Record<string, number>
   alerts: AlertEvent[]
+  unreadCount: number
   setConnected: (connected: boolean) => void
   applyOccupancy: (event: LiveOccupancyEvent) => void
   pushAlert: (event: AlertEvent) => void
+  markAlertsRead: () => void
+  clearAlerts: () => void
   reset: () => void
 }
 
@@ -17,6 +20,7 @@ export const useLiveStore = create<LiveState>((set) => ({
   liveOccupancy: null,
   occupancyByZone: {},
   alerts: [],
+  unreadCount: 0,
   setConnected: (connected) => set({ connected }),
   applyOccupancy: (event) =>
     set((state) => {
@@ -42,13 +46,17 @@ export const useLiveStore = create<LiveState>((set) => ({
     }),
   pushAlert: (event) =>
     set((state) => ({
-      alerts: [event, ...state.alerts].slice(0, 50),
+      alerts: [{ ...event, receivedAt: Date.now() }, ...state.alerts].slice(0, 50),
+      unreadCount: state.unreadCount + 1,
     })),
+  markAlertsRead: () => set({ unreadCount: 0 }),
+  clearAlerts: () => set({ alerts: [], unreadCount: 0 }),
   reset: () =>
     set({
       connected: false,
       liveOccupancy: null,
       occupancyByZone: {},
       alerts: [],
+      unreadCount: 0,
     }),
 }))

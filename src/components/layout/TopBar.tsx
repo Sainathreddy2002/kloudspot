@@ -1,18 +1,17 @@
 import { useEffect } from 'react'
 import { useAuthStore } from '../../stores/authStore'
-import { useLiveStore } from '../../stores/liveStore'
 import { useLocaleStore } from '../../stores/localeStore'
 import { useUiStore } from '../../stores/uiStore'
 import { useSites } from '../../hooks/useSites'
-import { BellIcon } from '../icons'
+import { useT } from '../../i18n/useT'
+import { NotificationBell } from '../NotificationBell'
 import { SiteSelect } from '../SiteSelect'
 
 export function TopBar() {
+  const t = useT()
   const { sites, selectedSite } = useSites()
   const setSelectedSiteId = useUiStore((s) => s.setSelectedSiteId)
   const email = useAuthStore((s) => s.email)
-  const alerts = useLiveStore((s) => s.alerts)
-  const connected = useLiveStore((s) => s.connected)
   const locale = useLocaleStore((s) => s.locale)
   const setLocale = useLocaleStore((s) => s.setLocale)
 
@@ -24,7 +23,7 @@ export function TopBar() {
   return (
     <header className="topbar">
       <div className="topbar__left">
-        <span className="topbar__product">Crowd Solutions</span>
+        <span className="topbar__product">{t('app.crowdSolutions')}</span>
         <span className="topbar__divider" />
         <SiteSelect
           sites={sites}
@@ -34,7 +33,7 @@ export function TopBar() {
       </div>
 
       <div className="topbar__right">
-        <div className="topbar__lang" role="group" aria-label="Language">
+        <div className="topbar__lang" role="group" aria-label={t('lang.label')}>
           <button
             type="button"
             className={locale === 'en' ? 'is-active' : undefined}
@@ -52,12 +51,8 @@ export function TopBar() {
             ع
           </button>
         </div>
-        <button type="button" className="topbar__bell" aria-label="Notifications">
-          <BellIcon />
-          {alerts.length > 0 && <span className="topbar__dot" />}
-          {!connected && <span className="topbar__socket-off" title="Socket disconnected" />}
-        </button>
-        <div className="topbar__avatar" title={email ?? 'User'}>
+        <NotificationBell />
+        <div className="topbar__avatar" title={email ?? t('common.user')}>
           {(email?.[0] ?? 'U').toUpperCase()}
         </div>
       </div>
